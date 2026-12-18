@@ -7,7 +7,6 @@ const TRANSITION_DURATION = 2.5;
 const AUTO_SLIDE_SPEED = 5000;
 const PROGRESS_INTERVAL = 50;
 
-// ─── SHADERS ────────────────────────────────────────────
 const vertexShader = `
   varying vec2 vUv;
   void main() {
@@ -23,13 +22,11 @@ const fragmentShader = `
   uniform vec2 uResolution;
   uniform vec2 uTexture1Size;
   uniform vec2 uTexture2Size;
-
   uniform float uRefractionStrength;
   uniform float uChromaticAberration;
   uniform float uBubbleClarity;
   uniform float uEdgeGlow;
   uniform float uLiquidFlow;
-
   varying vec2 vUv;
 
   vec2 getCoverUV(vec2 uv, vec2 textureSize) {
@@ -64,56 +61,44 @@ const fragmentShader = `
     float liquidFlow = 0.015 * uLiquidFlow;
     float rimLightWidth = 0.05;
     float glassEdgeWidth = 0.025;
-
     float brightnessPhase = smoothstep(0.8, 1.0, progress);
     float rimLightIntensity = 0.08 * (1.0 - brightnessPhase) * uEdgeGlow;
     float glassEdgeOpacity = 0.06 * (1.0 - brightnessPhase) * uEdgeGlow;
-
     vec2 center = vec2(0.5, 0.5);
     vec2 p = uv * uResolution;
-
     vec2 uv1 = getCoverUV(uv, uTexture1Size);
     vec2 uv2_base = getCoverUV(uv, uTexture2Size);
-
     float maxRadius = length(uResolution) * 0.85;
     float bubbleRadius = progress * maxRadius;
     vec2 sphereCenter = center * uResolution;
-
     float dist = length(p - sphereCenter);
     float normalizedDist = dist / max(bubbleRadius, 0.001);
     vec2 direction = (dist > 0.0) ? (p - sphereCenter) / dist : vec2(0.0);
     float inside = smoothstep(bubbleRadius + 3.0, bubbleRadius - 3.0, dist);
-
     float distanceFactor = smoothstep(clearCenterSize, 1.0, normalizedDist);
     float time = progress * 5.0;
-
     vec2 liquidSurface = vec2(
       smoothNoise(uv * 100.0 + time * 0.3),
       smoothNoise(uv * 100.0 + time * 0.2 + 50.0)
     ) - 0.5;
     liquidSurface *= surfaceRipples * distanceFactor;
-
     vec2 distortedUV = uv2_base;
     if (inside > 0.0) {
       float refractionOffset = glassStrength * pow(distanceFactor, 1.5);
       vec2 flowDirection = normalize(direction + vec2(sin(time), cos(time * 0.7)) * 0.3);
       distortedUV -= flowDirection * refractionOffset;
-
       float wave1 = sin(normalizedDist * 22.0 - time * 3.5);
       float wave2 = sin(normalizedDist * 35.0 + time * 2.8) * 0.7;
       float wave3 = sin(normalizedDist * 50.0 - time * 4.2) * 0.5;
       float combinedWave = (wave1 + wave2 + wave3) / 3.0;
-
       float waveOffset = combinedWave * waveDistortion * distanceFactor;
       distortedUV -= direction * waveOffset + liquidSurface;
-
       vec2 flowOffset = vec2(
         sin(time + normalizedDist * 10.0),
         cos(time * 0.8 + normalizedDist * 8.0)
       ) * liquidFlow * distanceFactor * inside;
       distortedUV += flowOffset;
     }
-
     vec4 newImg;
     if (inside > 0.0) {
       float aberrationOffset = chromaticAberration * pow(distanceFactor, 1.2);
@@ -127,25 +112,20 @@ const fragmentShader = `
     } else {
       newImg = texture2D(uTexture2, uv2_base);
     }
-
     if (inside > 0.0 && rimLightIntensity > 0.0) {
       float rim = smoothstep(1.0 - rimLightWidth, 1.0, normalizedDist) *
                   (1.0 - smoothstep(1.0, 1.01, normalizedDist));
       newImg.rgb += rim * rimLightIntensity;
-
       float edge = smoothstep(1.0 - glassEdgeWidth, 1.0, normalizedDist) *
                    (1.0 - smoothstep(1.0, 1.01, normalizedDist));
       newImg.rgb = mix(newImg.rgb, vec3(1.0), edge * glassEdgeOpacity);
     }
-
     vec4 currentImg = texture2D(uTexture1, uv1);
-
     if (progress > 0.95) {
       vec4 pureNewImg = texture2D(uTexture2, uv2_base);
       float endTransition = (progress - 0.95) / 0.05;
       newImg = mix(newImg, pureNewImg, endTransition);
     }
-
     return mix(currentImg, newImg, inside);
   }
 
@@ -154,7 +134,6 @@ const fragmentShader = `
   }
 `;
 
-// ─── PRELOADER ──────────────────────────────────────────
 function runPreloader(wrapper) {
   const overlay = document.createElement('div');
   overlay.style.cssText = `
@@ -187,10 +166,8 @@ function runPreloader(wrapper) {
   function animate(timestamp) {
     if (!startTime) startTime = timestamp;
     const time = (timestamp - startTime) * 0.001;
-
     ctx.clearRect(0, 0, 300, 300);
 
-    // Center dot
     ctx.beginPath();
     ctx.arc(centerX, centerY, 3, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(255,255,255,0.9)';
@@ -204,7 +181,6 @@ function runPreloader(wrapper) {
         const x = centerX + Math.cos(angle) * (ring.radius + radiusPulse);
         const y = centerY + Math.sin(angle) * (ring.radius + radiusPulse);
         const opacity = 0.3 + easeInOutSine((Math.sin(pulseTime + i * 0.2) + 1) / 2) * 0.7;
-
         ctx.beginPath();
         ctx.arc(x, y, 2, 0, Math.PI * 2);
         ctx.fillStyle = `rgba(255,255,255,${opacity})`;
@@ -227,7 +203,6 @@ function runPreloader(wrapper) {
   animId = requestAnimationFrame(animate);
 }
 
-// ─── COMPONENT ──────────────────────────────────────────
 function Home() {
   const canvasRef = useRef(null);
   const navRef = useRef(null);
@@ -246,10 +221,8 @@ function Home() {
     let renderId = null;
     let touchStartX = 0, touchEndX = 0;
 
-    // ── Preloader ──
     runPreloader(wrapper);
 
-    // ── Three.js Setup ──
     scene = new THREE.Scene();
     camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false });
@@ -278,7 +251,6 @@ function Home() {
     const mesh = new THREE.Mesh(geometry, shaderMaterial);
     scene.add(mesh);
 
-    // ── Load Textures ──
     const loader = new THREE.TextureLoader();
     let loadedCount = 0;
 
@@ -290,7 +262,6 @@ function Home() {
           texture.userData = { size: new THREE.Vector2(texture.image.width, texture.image.height) };
           slideTextures[i] = texture;
           loadedCount++;
-
           if (loadedCount === slides.length) {
             shaderMaterial.uniforms.uTexture1.value = slideTextures[0];
             shaderMaterial.uniforms.uTexture2.value = slideTextures[1];
@@ -304,7 +275,6 @@ function Home() {
       );
     });
 
-    // ── Build Navigation ──
     slides.forEach((slide, index) => {
       const item = document.createElement('div');
       item.className = `slide-nav-item ${index === 0 ? 'active' : ''}`;
@@ -319,7 +289,6 @@ function Home() {
       navContainer.appendChild(item);
     });
 
-    // ── Timer ──
     function startAutoSlide() {
       stopAutoSlide();
       let progress = 0;
@@ -339,26 +308,21 @@ function Home() {
       if (progressInterval) { clearInterval(progressInterval); progressInterval = null; }
     }
 
-    // ── Navigation ──
     function navigateToSlide(targetIndex) {
       if (isTransitioning || targetIndex === currentSlideIndex) return;
       stopAutoSlide();
       quickResetProgress(currentSlideIndex);
-
       const currentTex = slideTextures[currentSlideIndex];
       const targetTex = slideTextures[targetIndex];
       if (!currentTex || !targetTex) return;
-
       isTransitioning = true;
       shaderMaterial.uniforms.uTexture1.value = currentTex;
       shaderMaterial.uniforms.uTexture2.value = targetTex;
       shaderMaterial.uniforms.uTexture1Size.value = currentTex.userData.size;
       shaderMaterial.uniforms.uTexture2Size.value = targetTex.userData.size;
-
       currentSlideIndex = targetIndex;
       updateCounter();
       updateNavState();
-
       gsap.fromTo(
         shaderMaterial.uniforms.uProgress,
         { value: 0 },
@@ -383,7 +347,6 @@ function Home() {
       navigateToSlide(next);
     }
 
-    // ── UI Updates ──
     function updateCounter() {
       const num = document.getElementById('slideNumber');
       const total = document.getElementById('slideTotal');
@@ -424,7 +387,6 @@ function Home() {
       }
     }
 
-    // ── Event Listeners ──
     const onClick = (e) => {
       if (e.target.closest('.slides-navigation')) return;
       if (!isTransitioning) { stopAutoSlide(); quickResetProgress(currentSlideIndex); handleSlideChange(); }
@@ -474,14 +436,12 @@ function Home() {
     window.addEventListener('resize', onResize);
     document.addEventListener('visibilitychange', onVisibility);
 
-    // ── Render Loop ──
     function render() {
       renderId = requestAnimationFrame(render);
       renderer.render(scene, camera);
     }
     render();
 
-    // ── Cleanup ──
     return () => {
       cancelAnimationFrame(renderId);
       stopAutoSlide();
