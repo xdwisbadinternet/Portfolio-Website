@@ -2,6 +2,7 @@ import React, { useRef, useEffect } from 'react';
 import * as THREE from 'three';
 import gsap from 'gsap';
 import slides from '../data/slides';
+import PasswordGate from '../components/PasswordGate';
 
 const TRANSITION_DURATION = 2.5;
 const AUTO_SLIDE_SPEED = 5000;
@@ -135,6 +136,8 @@ const fragmentShader = `
 `;
 
 function runPreloader(wrapper) {
+  let cancelled = false;
+  const timers = [];
   const overlay = document.createElement('div');
   overlay.style.cssText = `
     position: fixed; top: 0; left: 0; width: 100%; height: 100%;
@@ -188,22 +191,29 @@ function runPreloader(wrapper) {
       }
     });
 
+    if (cancelled) return;
     if (timestamp - startTime < duration) {
       animId = requestAnimationFrame(animate);
     } else {
-      cancelAnimationFrame(animId);
       overlay.style.opacity = '0';
-      setTimeout(() => {
+      timers.push(setTimeout(() => {
         overlay.remove();
-        setTimeout(() => wrapper.classList.add('loaded'), 500);
-      }, 800);
+        timers.push(setTimeout(() => wrapper.classList.add('loaded'), 500));
+      }, 800));
     }
   }
 
   animId = requestAnimationFrame(animate);
+
+  return () => {
+    cancelled = true;
+    cancelAnimationFrame(animId);
+    timers.forEach(clearTimeout);
+    overlay.remove();
+  };
 }
 
-function Home() {
+function Slider() {
   const canvasRef = useRef(null);
   const navRef = useRef(null);
   const wrapperRef = useRef(null);
@@ -212,6 +222,7 @@ function Home() {
     const wrapper = wrapperRef.current;
     const canvas = canvasRef.current;
     const navContainer = navRef.current;
+    if (!wrapper || !canvas || !navContainer) return;
 
     let currentSlideIndex = 0;
     let isTransitioning = false;
@@ -221,7 +232,7 @@ function Home() {
     let renderId = null;
     let touchStartX = 0, touchEndX = 0;
 
-    runPreloader(wrapper);
+    const stopPreloader = runPreloader(wrapper);
 
     scene = new THREE.Scene();
     camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -443,14 +454,20 @@ function Home() {
     render();
 
     return () => {
+      stopPreloader();
       cancelAnimationFrame(renderId);
       stopAutoSlide();
+      gsap.killTweensOf(shaderMaterial.uniforms.uProgress);
+      navContainer.innerHTML = '';
       document.removeEventListener('click', onClick);
       document.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('touchstart', onTouchStart);
       document.removeEventListener('touchend', onTouchEnd);
       window.removeEventListener('resize', onResize);
       document.removeEventListener('visibilitychange', onVisibility);
+      slideTextures.forEach((t) => t && t.dispose());
+      geometry.dispose();
+      shaderMaterial.dispose();
       renderer.dispose();
     };
   }, []);
@@ -462,6 +479,16 @@ function Home() {
       <span className="slide-total" id="slideTotal">04</span>
       <nav className="slides-navigation" ref={navRef} />
     </main>
+  );
+}
+
+// Slider only mounts after the password is entered, so its refs exist
+// when the effect runs.
+function Home() {
+  return (
+    <PasswordGate>
+      <Slider />
+    </PasswordGate>
   );
 }
 
